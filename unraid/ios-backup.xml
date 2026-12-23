@@ -32,5 +32,8 @@
   <Config Name="Notify on success" Target="NOTIFY_SUCCESS" Default="false" Mode="" Description="true = also post successful backups" Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
   <Config Name="Retry minutes" Target="RETRY_MINUTES" Default="20" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">20</Config>
   <Config Name="Retry window hours" Target="RETRY_WINDOW_HOURS" Default="5" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">5</Config>
+  <Config Name="Catch-up after days" Target="CATCHUP_AFTER_DAYS" Default="0" Mode="" Description="If the last good backup is older than this and the device is reachable, back it up then. 0 = off. With a weekly schedule try 7." Type="Variable" Display="always" Required="false" Mask="false">0</Config>
+  <Config Name="Catch-up hours" Target="CATCHUP_HOURS" Default="09:00-21:00" Mode="" Description="When catch-up backups may start (HH:MM-HH:MM, local time). Blank = any time." Type="Variable" Display="advanced" Required="false" Mask="false">09:00-21:00</Config>
+  <Config Name="Catch-up gap hours" Target="CATCHUP_GAP_HOURS" Default="6" Mode="" Description="Minimum hours between catch-up tries for one device." Type="Variable" Display="advanced" Required="false" Mask="false">6</Config>
   <Config Name="Only these UDIDs" Target="UDIDS" Default="" Mode="" Description="Optional comma list; default = every paired device" Type="Variable" Display="advanced" Required="false" Mask="false"/>
 </Container>

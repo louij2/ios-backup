@@ -12,6 +12,7 @@ iTunes can open them later, encrypted backups included. Under the hood it's
 - If the device is plugged into the server it uses USB instead, which is quicker for the
   first full backup.
 - A device that's asleep or away is retried every `RETRY_MINUTES` for `RETRY_WINDOW_HOURS`.
+- Optional catch-up (`CATCHUP_AFTER_DAYS`): an overdue device is backed up as soon as it's reachable again.
 - Status page and Prometheus `/metrics` on port 9871. Optional Discord alert when a
   backup fails.
 
@@ -76,6 +77,9 @@ You can also browse without iMazing:
 | `BACKUP_DAYS` | – (daily) | Comma-separated days, e.g. `sun` or `mon,thu` |
 | `RETRY_MINUTES` | `20` | Retry interval while a device is unreachable |
 | `RETRY_WINDOW_HOURS` | `5` | Stop retrying after this long |
+| `CATCHUP_AFTER_DAYS` | `0` (off) | When the last good backup is older than this and the device is reachable, back it up then instead of waiting for the next scheduled round. Useful with a weekly schedule: one Sunday away no longer costs a whole week |
+| `CATCHUP_HOURS` | `09:00-21:00` | When catch-up may start (local time, may wrap midnight; blank = any time). Keeps the passcode prompt to waking hours |
+| `CATCHUP_GAP_HOURS` | `6` | Minimum gap between catch-up tries for one device, so a declined prompt isn't repeated every few minutes |
 | `BACKUP_TIMEOUT_HOURS` | `8` | Kill a stuck backup |
 | `DISCORD_WEBHOOK_URL` | – | Alert on failures and when a backup needs approving |
 | `NOTIFY_SUCCESS` | `false` | Also post successes |

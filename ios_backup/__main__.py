@@ -42,6 +42,12 @@ DAYS = {d.strip().lower()[:3] for d in os.environ.get("BACKUP_DAYS", "").split("
 RETRY_MINUTES = float(os.environ.get("RETRY_MINUTES", "20"))
 RETRY_WINDOW_HOURS = float(os.environ.get("RETRY_WINDOW_HOURS", "5"))
 BACKUP_TIMEOUT_HOURS = float(os.environ.get("BACKUP_TIMEOUT_HOURS", "8"))
+# Catch-up: when a device's last good backup is older than CATCHUP_AFTER_DAYS and it turns up (USB or
+# Wi-Fi tunnel) inside CATCHUP_HOURS, back it up then instead of waiting for the next scheduled round.
+# A weekly schedule otherwise loses a whole week every time the phone is away for its window.
+CATCHUP_AFTER_DAYS = float(os.environ.get("CATCHUP_AFTER_DAYS", "0") or 0)  # 0 = off
+CATCHUP_HOURS = os.environ.get("CATCHUP_HOURS", "09:00-21:00").strip()  # local time; blank = any time
+CATCHUP_GAP_HOURS = float(os.environ.get("CATCHUP_GAP_HOURS", "6"))  # min gap between catch-up tries
 PORT = int(os.environ.get("PORT", "9871"))
 WEBHOOK = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
 NOTIFY_SUCCESS = os.environ.get("NOTIFY_SUCCESS", "false").lower() in ("1", "true", "yes")
@@ -295,7 +301,10 @@ def run_round(udids=None, retry=True):
 
 def schedule_text():
     days = ", ".join(sorted(DAYS, key=WEEKDAYS.index)) or "daily"
-    return f"{days} at {', '.join(TIMES)}"
+    text = f"{days} at {', '.join(TIMES)}"
+    if CATCHUP_AFTER_DAYS > 0:
+        text += f"; catch-up when over {CATCHUP_AFTER_DAYS:g} days old ({CATCHUP_HOURS or 'any time'})"
+    return text
 
 
 def next_run(now):
@@ -309,6 +318,53 @@ def next_run(now):
                 candidates.append(c)
                 break
     return min(candidates)
+
+
+def _hhmm(t):
+    h, m = (int(x) for x in t.strip().split(":"))
+    return h * 60 + m
+
+
+def in_catchup_hours(now):
+    """True if now is inside CATCHUP_HOURS ("HH:MM-HH:MM", may wrap past midnight; blank = always)."""
+    if not CATCHUP_HOURS:
+        return True
+    start, end = (_hhmm(x) for x in CATCHUP_HOURS.split("-", 1))
+    cur = now.hour * 60 + now.minute
+    return start <= cur < end if start <= end else cur >= start or cur < end
+
+
+def catchup_due(now_ts=None):
+    """Devices that are overdue, reachable right now, and not tried by catch-up in the last CATCHUP_GAP_HOURS."""
+    if CATCHUP_AFTER_DAYS <= 0:
+        return []
+    now_ts = now_ts or time.time()
+    st, usb, wifi = load_state(), usb_udids(), wifi_tunnels()
+    due = []
+    for udid in paired_udids():
+        s = st.get(udid, {})
+        if s.get("running") or udid not in usb and udid not in wifi:
+            continue
+        if now_ts - s.get("last_success", 0) < CATCHUP_AFTER_DAYS * 86400:
+            continue
+        if now_ts - s.get("last_catchup", 0) < CATCHUP_GAP_HOURS * 3600:
+            continue
+        due.append(udid)
+    return due
+
+
+def catchup_loop():
+    while True:
+        time.sleep(max(60, RETRY_MINUTES * 60 / 4))
+        try:
+            if not in_catchup_hours(dt.datetime.now()) or _lock.locked():
+                continue
+            for udid in catchup_due():
+                update_state(udid, last_catchup=time.time())
+                log(f"{udid}: catch-up backup (last good one is over {CATCHUP_AFTER_DAYS:g} days old and the device is reachable)")
+                run_round([udid], retry=False)
+        except Exception as e:  # never let a bad poll kill the thread
+            log(f"catch-up check failed: {e}")
 
 
 def scheduler():
@@ -484,6 +540,7 @@ def cmd_serve(_args):
     start_usbmuxd()
     threading.Thread(target=tunneld_supervisor, daemon=True).start()
     threading.Thread(target=scheduler, daemon=True).start()
+    threading.Thread(target=catchup_loop, daemon=True).start()
     threading.Thread(target=usb_poller, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
 

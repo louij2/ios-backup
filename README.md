@@ -39,8 +39,9 @@ tunnel (a TUN interface) and for USB; `/dev/bus/usb` is only needed for pairing 
    This also creates the remote pairing that Wi-Fi backups need.
 3. Optional but recommended: turn on **encrypted backups**. They also include saved
    passwords, Health and Wi-Fi networks:
-   `docker exec -it ios-backup ios-backup pmd3 backup2 encryption on 'YOUR-BACKUP-PASSWORD'`
-   Enter the passcode on the phone when it asks. Keep that password: you'll need it to
+   `docker exec -it ios-backup ios-backup pmd3 backup2 encryption on 'YOUR-BACKUP-PASSWORD' --backup-directory /backups`
+   Keep `--backup-directory /backups`: without it the command returns silently and does
+   not turn encryption on. Enter the passcode on the phone when it asks. Keep that password: you'll need it to
    open or restore the backup.
 4. First backup now: `docker exec -it ios-backup ios-backup backup`. A full backup over
    USB takes about 1 to 2 hours per 70 GB.
@@ -51,8 +52,8 @@ Then unplug it. From now on it backs up over Wi-Fi on your schedule.
 > prompt when a backup starts on a locked phone, and the backup waits until it's answered. So
 > pick a time you usually have the phone (`BACKUP_DAYS=sun`, `BACKUP_TIMES=20:00`) rather than
 > the middle of the night. A Discord alert (`DISCORD_WEBHOOK_URL`) and the
-> `ios_backup_waiting_for_passcode` metric tell you when it's waiting. Whether unencrypted
-> backups skip the prompt is untested.
+> `ios_backup_waiting_for_passcode` metric tell you when it's waiting. A user reports that
+> iOS 26 and 27 prompt for unencrypted backups too, so expect to approve every backup either way.
 
 > **Private Wi-Fi Address:** set it to **Fixed** (or Off) for your home network on the
 > phone, under Settings → Wi-Fi → (i). A rotating address breaks Wi-Fi sync for every
